@@ -8,3 +8,7 @@ description = "SigmaOS volume-manager component"
 [lib]
 name = "volume_manager"
 path = "src/lib.rs"
+
+[[bin]]
+name = "sigmaos-volume-manager"
+path = "src/main.rs"
