@@ -1,135 +1,155 @@
-#![forbid(unsafe_code)]
-//! sigmaos-volume-manager — audio volume control for SigmaOS.
-//!
-//! Volume keys route through `wpctl` (WirePlumber) when available,
-//! falling back to `pamix`. `launch` opens a mixer UI.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! SigmaOS volume manager CLI
 
-use std::env;
+use volume_manager::{Volume, VolumeManager, VolumeType};
 use std::path::PathBuf;
-use std::process::{exit, Command};
+use std::process::exit;
 
-const MIXERS: &[&str] = &["pavucontrol", "pamix", "alsamixer"];
-
-fn which(prog: &str) -> Option<PathBuf> {
-    for dir in env::split_paths(&env::var_os("PATH")?) {
-        let cand = dir.join(prog);
-        if cand.is_file() {
-            return Some(cand);
-        }
-    }
-    None
+fn state_path() -> PathBuf {
+    VolumeManager::state_path()
 }
 
-fn wpctl() -> Option<PathBuf> {
-    which("wpctl")
+fn load() -> VolumeManager {
+    let path = state_path();
+    if path.exists() {
+        if let Ok(m) = VolumeManager::load_from(&path) {
+            return m;
+        }
+    }
+    VolumeManager::new()
+}
+
+fn save(m: &VolumeManager) -> Result<(), String> {
+    m.save_to(&state_path())
 }
 
 fn usage() -> ! {
     eprintln!("usage: sigmaos-volume-manager <command> [args]");
     eprintln!("commands:");
-    eprintln!("  up [pct]      raise volume (default 5%)");
-    eprintln!("  down [pct]    lower volume (default 5%)");
-    eprintln!("  mute          toggle mute");
-    eprintln!("  set <pct>     set volume 0-100");
-    eprintln!("  status        show current volume/mute state");
-    eprintln!("  launch        open a mixer UI");
-    eprintln!("  list          show available backends");
+    eprintln!("  add <id> <name> <type> <device>");
+    eprintln!("  remove <id>");
+    eprintln!("  list");
+    eprintln!("  get <id>");
+    eprintln!("  mount <id> <path>");
+    eprintln!("  unmount <id>");
+    eprintln!("  set-size <id> <bytes>");
+    eprintln!("  set-used <id> <bytes>");
+    eprintln!("  path");
     exit(2);
 }
 
-fn pct_arg(args: &[String], i: usize, default: &str) -> String {
-    args.get(i).cloned().unwrap_or_else(|| default.to_string())
-}
-
-fn run(cmdline: &[String]) -> i32 {
-    let Some(prog) = cmdline.first() else { return 2 };
-    let Some(path) = which(prog) else {
-        eprintln!("sigmaos-volume-manager: {prog} not found");
-        return 1;
-    };
-    match Command::new(&path).args(&cmdline[1..]).status() {
-        Ok(s) => s.code().unwrap_or(1),
-        Err(e) => {
-            eprintln!("sigmaos-volume-manager: failed to run {prog}: {e}");
-            1
-        }
+fn parse_volume_type(s: &str) -> VolumeType {
+    match s.to_lowercase().as_str() {
+        "physical" => VolumeType::Physical,
+        "logical" => VolumeType::Logical,
+        "encrypted" => VolumeType::Encrypted,
+        "network" => VolumeType::Network,
+        "loop" => VolumeType::Loop,
+        "snapshot" => VolumeType::Snapshot,
+        _ => VolumeType::Physical,
     }
 }
 
 fn main() {
-    let args: Vec<String> = env::args().skip(1).collect();
+    let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         usage();
     }
-    let code = match args[0].as_str() {
-        "up" | "down" => {
-            let pct = pct_arg(&args, 1, "5");
-            if wpctl().is_some() {
-                let sign = if args[0] == "up" { "+" } else { "-" };
-                run(&["wpctl".into(), "set-volume".into(), format!("{sign}{pct}%")])
-            } else {
-                eprintln!("sigmaos-volume-manager: wpctl not found");
-                1
+    let mut mgr = load();
+    let result: Result<(), String> = (|| {
+        match args[0].as_str() {
+            "add" => {
+                if args.len() != 5 {
+                    return Err("usage: sigmaos-volume-manager add <id> <name> <type> <device>".into());
+                }
+                let v = Volume::new(&args[1], &args[2], parse_volume_type(&args[3]), &args[4]);
+                mgr.add_volume(v).map_err(|e| e.to_string())?;
+                save(&mgr)?;
+                println!("added volume '{}'", args[1]);
             }
-        }
-        "mute" => {
-            if wpctl().is_some() {
-                run(&["wpctl".into(), "set-mute".into(), "toggle".into()])
-            } else {
-                eprintln!("sigmaos-volume-manager: wpctl not found");
-                1
+            "remove" => {
+                if args.len() != 2 {
+                    return Err("usage: sigmaos-volume-manager remove <id>".into());
+                }
+                mgr.remove_volume(&args[1]).map_err(|e| e.to_string())?;
+                save(&mgr)?;
+                println!("removed volume '{}'", args[1]);
             }
-        }
-        "set" => {
-            let pct = pct_arg(&args, 1, "50");
-            if wpctl().is_some() {
-                run(&["wpctl".into(), "set-volume".into(), format!("{pct}%")])
-            } else {
-                eprintln!("sigmaos-volume-manager: wpctl not found");
-                1
+            "list" => {
+                for v in mgr.list_volumes() {
+                    println!("{} — {} ({:?}) — {}",
+                        v.id, v.name, v.kind, v.device);
+                }
+                println!("count: {}", mgr.volume_count());
             }
-        }
-        "status" => {
-            if wpctl().is_some() {
-                run(&["wpctl".into(), "get-volume".into(), "@DEFAULT_AUDIO_SINK@".into()])
-            } else {
-                println!("wpctl not found; cannot query volume");
-                1
-            }
-        }
-        "launch" => {
-            let mut launched = false;
-            for m in MIXERS {
-                if which(m).is_some() {
-                    println!("launching {m}");
-                    launched = run(&[m.to_string()]) == 0 || launched;
-                    break;
+            "get" => {
+                if args.len() != 2 {
+                    return Err("usage: sigmaos-volume-manager get <id>".into());
+                }
+                match mgr.get_volume(&args[1]) {
+                    Some(v) => {
+                        println!("id: {}", v.id);
+                        println!("name: {}", v.name);
+                        println!("type: {:?}", v.kind);
+                        println!("state: {:?}", v.state);
+                        println!("device: {}", v.device);
+                        println!("mount_point: {:?}", v.mount_point);
+                        println!("fs_type: {:?}", v.fs_type);
+                        println!("size: {} bytes", v.size_bytes);
+                        println!("used: {} bytes ({:.1}%)", v.used_bytes, v.usage_percent());
+                    }
+                    None => return Err(format!("volume '{}' not found", args[1])),
                 }
             }
-            if !launched {
-                eprintln!("sigmaos-volume-manager: no mixer UI found (install pavucontrol or pamix)");
-                1
-            } else {
-                0
-            }
-        }
-        "list" => {
-            for m in MIXERS {
-                match which(m) {
-                    Some(p) => println!("  = {m} ({})", p.display()),
-                    None => println!("  - {m}"),
+            "mount" => {
+                if args.len() != 3 {
+                    return Err("usage: sigmaos-volume-manager mount <id> <path>".into());
                 }
+                mgr.mount(&args[1], PathBuf::from(&args[2])).map_err(|e| e.to_string())?;
+                save(&mgr)?;
+                println!("mounted '{}' to '{}'", args[1], args[2]);
             }
-            match wpctl() {
-                Some(p) => println!("  = wpctl ({})", p.display()),
-                None => println!("  - wpctl"),
+            "unmount" => {
+                if args.len() != 2 {
+                    return Err("usage: sigmaos-volume-manager unmount <id>".into());
+                }
+                mgr.unmount(&args[1]).map_err(|e| e.to_string())?;
+                save(&mgr)?;
+                println!("unmounted '{}'", args[1]);
             }
-            0
+            "set-size" => {
+                if args.len() != 3 {
+                    return Err("usage: sigmaos-volume-manager set-size <id> <bytes>".into());
+                }
+                let bytes: u64 = args[2].parse().map_err(|_| "invalid byte count".to_string())?;
+                mgr.set_size(&args[1], bytes).map_err(|e| e.to_string())?;
+                save(&mgr)?;
+                println!("set size of '{}' to {} bytes", args[1], bytes);
+            }
+            "set-used" => {
+                if args.len() != 3 {
+                    return Err("usage: sigmaos-volume-manager set-used <id> <bytes>".into());
+                }
+                let bytes: u64 = args[2].parse().map_err(|_| "invalid byte count".to_string())?;
+                mgr.set_used(&args[1], bytes).map_err(|e| e.to_string())?;
+                save(&mgr)?;
+                println!("set used of '{}' to {} bytes", args[1], bytes);
+            }
+            "path" => {
+                println!("{}", state_path().display());
+            }
+            other => return Err(format!("unknown command: {other}")),
         }
-        other => {
-            eprintln!("sigmaos-volume-manager: unknown command: {other}");
-            usage();
+        Ok(())
+    })();
+    match result {
+        Ok(()) => {}
+        Err(e) => {
+            eprintln!("sigmaos-volume-manager: {e}");
+            if e.starts_with("unknown command") {
+                usage();
+            }
+            exit(1);
         }
-    };
-    exit(code);
+    }
 }
