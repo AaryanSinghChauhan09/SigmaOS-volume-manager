@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS volume manager CLI
 
-use volume_manager::{Volume, VolumeManager, VolumeType};
 use std::path::PathBuf;
 use std::process::exit;
+use volume_manager::{Volume, VolumeManager, VolumeType};
 
 fn state_path() -> PathBuf {
     VolumeManager::state_path()
@@ -60,7 +60,9 @@ fn main() {
         match args[0].as_str() {
             "add" => {
                 if args.len() != 5 {
-                    return Err("usage: sigmaos-volume-manager add <id> <name> <type> <device>".into());
+                    return Err(
+                        "usage: sigmaos-volume-manager add <id> <name> <type> <device>".into(),
+                    );
                 }
                 let v = Volume::new(&args[1], &args[2], parse_volume_type(&args[3]), &args[4]);
                 mgr.add_volume(v).map_err(|e| e.to_string())?;
@@ -77,8 +79,7 @@ fn main() {
             }
             "list" => {
                 for v in mgr.list_volumes() {
-                    println!("{} — {} ({:?}) — {}",
-                        v.id, v.name, v.kind, v.device);
+                    println!("{} — {} ({:?}) — {}", v.id, v.name, v.kind, v.device);
                 }
                 println!("count: {}", mgr.volume_count());
             }
@@ -105,7 +106,8 @@ fn main() {
                 if args.len() != 3 {
                     return Err("usage: sigmaos-volume-manager mount <id> <path>".into());
                 }
-                mgr.mount(&args[1], PathBuf::from(&args[2])).map_err(|e| e.to_string())?;
+                mgr.mount(&args[1], PathBuf::from(&args[2]))
+                    .map_err(|e| e.to_string())?;
                 save(&mgr)?;
                 println!("mounted '{}' to '{}'", args[1], args[2]);
             }
@@ -121,7 +123,9 @@ fn main() {
                 if args.len() != 3 {
                     return Err("usage: sigmaos-volume-manager set-size <id> <bytes>".into());
                 }
-                let bytes: u64 = args[2].parse().map_err(|_| "invalid byte count".to_string())?;
+                let bytes: u64 = args[2]
+                    .parse()
+                    .map_err(|_| "invalid byte count".to_string())?;
                 mgr.set_size(&args[1], bytes).map_err(|e| e.to_string())?;
                 save(&mgr)?;
                 println!("set size of '{}' to {} bytes", args[1], bytes);
@@ -130,7 +134,9 @@ fn main() {
                 if args.len() != 3 {
                     return Err("usage: sigmaos-volume-manager set-used <id> <bytes>".into());
                 }
-                let bytes: u64 = args[2].parse().map_err(|_| "invalid byte count".to_string())?;
+                let bytes: u64 = args[2]
+                    .parse()
+                    .map_err(|_| "invalid byte count".to_string())?;
                 mgr.set_used(&args[1], bytes).map_err(|e| e.to_string())?;
                 save(&mgr)?;
                 println!("set used of '{}' to {} bytes", args[1], bytes);

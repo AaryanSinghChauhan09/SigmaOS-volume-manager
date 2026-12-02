@@ -41,7 +41,12 @@ pub struct Volume {
 }
 
 impl Volume {
-    pub fn new(id: impl Into<String>, name: impl Into<String>, kind: VolumeType, device: impl Into<String>) -> Self {
+    pub fn new(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        kind: VolumeType,
+        device: impl Into<String>,
+    ) -> Self {
         Self {
             id: id.into(),
             name: name.into(),
@@ -60,8 +65,11 @@ impl Volume {
     }
 
     pub fn usage_percent(&self) -> f64 {
-        if self.size_bytes == 0 { 0.0 }
-        else { (self.used_bytes as f64 / self.size_bytes as f64) * 100.0 }
+        if self.size_bytes == 0 {
+            0.0
+        } else {
+            (self.used_bytes as f64 / self.size_bytes as f64) * 100.0
+        }
     }
 }
 
@@ -98,7 +106,9 @@ pub struct VolumeManager {
 
 impl VolumeManager {
     pub fn new() -> Self {
-        Self { volumes: BTreeMap::new() }
+        Self {
+            volumes: BTreeMap::new(),
+        }
     }
 
     pub fn add_volume(&mut self, volume: Volume) -> Result<(), VolumeManagerError> {
@@ -141,7 +151,10 @@ impl VolumeManager {
     }
 
     pub fn mount(&mut self, id: &str, mount_point: PathBuf) -> Result<(), VolumeManagerError> {
-        let vol = self.volumes.get_mut(id).ok_or_else(|| VolumeManagerError::VolumeNotFound(id.into()))?;
+        let vol = self
+            .volumes
+            .get_mut(id)
+            .ok_or_else(|| VolumeManagerError::VolumeNotFound(id.into()))?;
         if vol.is_mounted() {
             return Err(VolumeManagerError::AlreadyMounted(id.into()));
         }
@@ -151,7 +164,10 @@ impl VolumeManager {
     }
 
     pub fn unmount(&mut self, id: &str) -> Result<(), VolumeManagerError> {
-        let vol = self.volumes.get_mut(id).ok_or_else(|| VolumeManagerError::VolumeNotFound(id.into()))?;
+        let vol = self
+            .volumes
+            .get_mut(id)
+            .ok_or_else(|| VolumeManagerError::VolumeNotFound(id.into()))?;
         if !vol.is_mounted() {
             return Err(VolumeManagerError::NotMounted(id.into()));
         }
@@ -161,13 +177,19 @@ impl VolumeManager {
     }
 
     pub fn set_size(&mut self, id: &str, size_bytes: u64) -> Result<(), VolumeManagerError> {
-        let vol = self.volumes.get_mut(id).ok_or_else(|| VolumeManagerError::VolumeNotFound(id.into()))?;
+        let vol = self
+            .volumes
+            .get_mut(id)
+            .ok_or_else(|| VolumeManagerError::VolumeNotFound(id.into()))?;
         vol.size_bytes = size_bytes;
         Ok(())
     }
 
     pub fn set_used(&mut self, id: &str, used_bytes: u64) -> Result<(), VolumeManagerError> {
-        let vol = self.volumes.get_mut(id).ok_or_else(|| VolumeManagerError::VolumeNotFound(id.into()))?;
+        let vol = self
+            .volumes
+            .get_mut(id)
+            .ok_or_else(|| VolumeManagerError::VolumeNotFound(id.into()))?;
         vol.used_bytes = used_bytes;
         Ok(())
     }
@@ -179,7 +201,9 @@ impl VolumeManager {
         let base = std::env::var("XDG_STATE_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|_| {
-                let mut p = std::env::var("HOME").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/tmp"));
+                let mut p = std::env::var("HOME")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|_| PathBuf::from("/tmp"));
                 p.push(".local/state");
                 p
             });
@@ -191,18 +215,33 @@ impl VolumeManager {
         if let Some(p) = path.parent() {
             std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
         }
-        std::fs::write(path, j).map_err(|e| e.to_string())
+        // Atomic write via sibling temp file + rename; owner-only mode —
+        // volume layout must not be world-writable state.
+        let mut tmp = path.clone().into_os_string();
+        tmp.push(".tmp");
+        let tmp = PathBuf::from(tmp);
+        std::fs::write(&tmp, j).map_err(|e| e.to_string())?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))
+                .map_err(|e| e.to_string())?;
+        }
+        std::fs::rename(&tmp, path).map_err(|e| e.to_string())
     }
 
     pub fn load_from(path: &PathBuf) -> Result<Self, String> {
         let txt = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        let volumes: BTreeMap<String, Volume> = serde_json::from_str(&txt).map_err(|e| e.to_string())?;
+        let volumes: BTreeMap<String, Volume> =
+            serde_json::from_str(&txt).map_err(|e| e.to_string())?;
         Ok(Self { volumes })
     }
 }
 
 impl Default for VolumeManager {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 #[cfg(test)]
