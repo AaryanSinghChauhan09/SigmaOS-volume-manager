@@ -3,7 +3,6 @@
 //! Inspired by Linux LVM, this module provides comprehensive logical volume
 //! management including physical volumes, volume groups, and logical volumes.
 
-
 extern crate alloc;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -615,7 +614,7 @@ mod tests {
     fn test_lvm_list_pvs_by_vg() {
         let mut lvm = SigmaLVM::new();
 
-        let mut pv1 = PhysicalVolume::new(
+        let pv1 = PhysicalVolume::new(
             "pv1".to_string(),
             "pv_sda".to_string(),
             "/dev/sda".to_string(),
@@ -624,7 +623,7 @@ mod tests {
         );
         lvm.add_pv(pv1);
 
-        let mut pv2 = PhysicalVolume::new(
+        let pv2 = PhysicalVolume::new(
             "pv2".to_string(),
             "pv_sdb".to_string(),
             "/dev/sdb".to_string(),

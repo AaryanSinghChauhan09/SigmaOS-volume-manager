@@ -316,3 +316,6 @@ mod tests {
         std::fs::remove_file(path).ok();
     }
 }
+
+// Additional engine modules
+pub mod sigmalvm;
