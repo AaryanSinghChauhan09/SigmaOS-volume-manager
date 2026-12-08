@@ -676,7 +676,7 @@ mod tests {
 
     #[test]
     fn test_global_instance() {
-        let _guard = GLOBAL_TEST_LOCK.lock().unwrap();
+        let _guard = GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         init_sigmalvm();
 
         assert!(get_sigmalvm().is_some());
@@ -690,7 +690,7 @@ mod tests {
 
     #[test]
     fn test_convenience_create_vg() {
-        let _guard = GLOBAL_TEST_LOCK.lock().unwrap();
+        let _guard = GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         init_sigmalvm();
 
         let vg = VolumeGroup::new("vg1".to_string(), "vg0".to_string());
@@ -703,7 +703,7 @@ mod tests {
 
     #[test]
     fn test_convenience_create_lv() {
-        let _guard = GLOBAL_TEST_LOCK.lock().unwrap();
+        let _guard = GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         init_sigmalvm();
 
         let lv = LogicalVolume::new(
@@ -722,7 +722,7 @@ mod tests {
 
     #[test]
     fn test_convenience_activate_lv() {
-        let _guard = GLOBAL_TEST_LOCK.lock().unwrap();
+        let _guard = GLOBAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         init_sigmalvm();
 
         let lv = LogicalVolume::new(
