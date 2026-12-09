@@ -1,5 +1,7 @@
 //! volume-manager — backend-dispatch library.
 #![forbid(unsafe_code)]
+pub mod sigmalvm;
+
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Command, ExitStatus};
