@@ -1,6 +1,6 @@
 ---
 name: sigmaos-volume-manager-maintenance
-description: Maintain SigmaOS-volume-manager (system): Volume manager component for SigmaOS
+description: "Maintain SigmaOS-volume-manager (system): Volume manager component for SigmaOS"
 ---
 
 # SigmaOS-volume-manager Maintenance & Parity Skill
