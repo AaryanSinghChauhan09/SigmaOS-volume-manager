@@ -1,6 +1,6 @@
 # SigmaOS-volume-manager Component Wiki
 
-Volume manager component for SigmaOS
+volume-manager backend-dispatch wrapper - disk/volume CLI
 
 ## Component contract
 
