@@ -4,7 +4,7 @@ Volume manager component for SigmaOS
 
 ## Overview
 
-`SigmaOS-volume-manager` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-volume-manager` — volume-manager backend-dispatch wrapper - disk/volume CLI. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
