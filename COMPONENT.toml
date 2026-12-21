@@ -3,7 +3,7 @@ name = "SigmaOS-volume-manager"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "Volume manager component for SigmaOS"
+description = "volume-manager backend-dispatch wrapper - disk/volume CLI"
 upstream = []
 
 [contract]
