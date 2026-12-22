@@ -4,7 +4,7 @@ volume-manager backend-dispatch wrapper - disk/volume CLI
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-volume-manager`
 - **Depends on:** SigmaOS-system
 - **Maturity:** Implemented
 - **Language:** rust
