@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Volume manager component for SigmaOS
+- **Description:** volume-manager backend-dispatch wrapper - disk/volume CLI
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-volume-manager` · Version `0.1.0` · Kind `sysadmin` · Category `System Services`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

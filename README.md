@@ -1,6 +1,6 @@
 # SigmaOS-volume-manager
 
-- **Description:** Volume manager component for SigmaOS
+- **Description:** volume-manager backend-dispatch wrapper - disk/volume CLI
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 3 source file(s), ~838 non-empty LOC
 - **Tests:** `tests/` present
